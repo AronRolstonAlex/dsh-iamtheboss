@@ -1,0 +1,9 @@
+node_modules/
+*.dshbak-*
+.DS_Store
+*.tgz
+*.log
+npm-debug.log*
+.env
+.env.*
+coverage/

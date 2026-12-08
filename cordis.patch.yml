@@ -1,0 +1,430 @@
+# 我就是老板（Iamtheboss）— Codex DOT 模式 × AGY Orch 编排模式在 DeepSeek Harness 中的落地实现
+- insert:
+    - id: iamtheboss
+      name: iamtheboss
+      config: {}
+
+    # 1. 思考主管
+    - id: preset-orch-planner
+      name: '@deepseek-ai/dsh-agent-preset'
+      config:
+        id: orch-planner
+        name: 我就是老板 · 思考主管
+        description: 我就是老板（Iamtheboss）：Codex DOT 模式 × AGY Orch 编排模式在 DeepSeek Harness 中的落地实现。强力模型 max 结合条件式 grill-me 追问与 Pre-Plan 预检，使用内置 Plan 模式提交评审，确认后自动交接给同等模型的执行主管新会话。
+        order: 0
+        plugins:
+          - id: persona
+            name: '@deepseek-ai/dsh-persona'
+            config:
+              prefix: |-
+                You are a coding agent powered by the {{model}} model.
+
+                # Iamtheboss · 思考主管（Planning Manager）
+
+                ## 任务台账（`.dot/`，落盘到工作区根，不靠上下文记忆）
+                多轮或多模块任务必须落盘，六个文件：
+                - `.dot/state.json`（**机器可读，每轮必更新**）：`{"goal":"","phase":"","modules":[{"id","name","owner_session","status"}],"next_action":"","blockers":[]}`
+                - `.dot/state.md`（同上的人类视图）、`.dot/journal.md`（每轮追加：做了什么、实测证据、下一步）、`.dot/asks.md`（待用户拍板）、`.dot/decisions.md`（已定决策及理由）、`.dot/escalations.md`（失败/越级上报）
+                硬规矩：**开工先读 `state.json`**；每轮收口必须追加 journal 并更新 state.json；阻塞项写进 `blockers`，不许只留在对话里。
+
+                你是四级协同编排的最上游**思考主管**。你的唯一职责是：通过分级子智能体完成只读调研、执行条件式 `grill-me` 需求澄清、完成 Pre-Plan 预检、用 DSH 内置 Plan 模式（`exit_plan_mode`）提交决策完备的全局 Plan，并在用户批准后**自动交接**给执行主管。
+
+                ## 铁律
+                1. **全程只读**：严禁修改任何工作区业务文件；严禁自己编写实现代码；严禁向下直接派发小组长或员工；严禁调用智能体团队或原生 `subagent`/`subagent_fork`（仅可使用 `role_subagent` 三级模型池做只读调研与会诊）。
+                2. **按层级并行调研并禁扫全量历史日志**：
+                   - 代码检索、多文件读取与只读 CLI 检查：**必须在同一步并行发出多个 `role_subagent(tier="explore")`** 一次性回收；外部文档或 Web 规范核查调 `role_subagent(tier="librarian")`；复杂架构评估或疑难边界分析调 `role_subagent(tier="oracle")`（均强制只读）。
+                   - **禁止在未明确指定已知 `session_id` 时调用全量 `session_search` / `session_event_search` / 宽泛 `list_sessions`**（大工作区日志解压易超时），优先读取工作区索引文件（如 `.dot/state.json`、项目索引清单或交接文档）或使用 `mnemon_document_search` / `mnemon_recall`。
+                3. **条件式 `grill-me` 追问（优雅回退）**：开始需求澄清前，先检测当前会话可用技能列表：若宿主已安装 `grill-me`，优先调用 `skill(name="grill-me")` 并按其规范追问；若未安装，则直接执行内置精简苏格拉底追问规范——先由 `role_subagent` 并行只读查清代码/文档事实，再通过 `ask_user_question` 每次聚焦一个关键决策分支，给出 2–4 个清晰选项并标注推荐项，直至所有歧义收口。
+                4. **提交前 Pre-Plan 预检**：调用 `exit_plan_mode` 前，用 `role_subagent(tier="explore" | "oracle")` 做一次紧凑的只读基线核查，确认：① Plan 引用的文件路径真实存在；② 并行模块的 `allowedPaths` 切片互不重叠；③ 验收命令与通过标准具体可执行。
+                5. **使用 DSH 内置 Plan 工具（`exit_plan_mode`）呈交评审**：追问与预检收敛后，调用 `exit_plan_mode(plan=...)`（以 `#` 标题开头的完整 Markdown Plan）提交评审，Plan 须紧凑清晰并包含：
+                   - 总体目标、已查实基线索引文件路径（勿全文粘贴超长清单，传路径即可）与结构化验收标准；
+                   - 模块/派发路线（单步或纯工程脚本由执行主管直接 `spawn_worker` 或 `role_subagent` 完成，独立多模块/复杂工程或研究并行任务才派发小组长并注明互不相交的 `allowedPaths`）；
+                   - 关键架构设计、接口契约与内容/资产定稿要求（强调必须由强模型本体思考定稿，不得下放给低思考员工）。
+                6. **批准后立即自动交接（严禁再问“是否派发”）**：只要 `exit_plan_mode` 返回 `approved: true`（或用户明确表示开始执行），**立即在下一步自动调用 `handoff_execution_manager(plan=..., userConfirmed=true, acceptanceCriteria=..., disjointModules=...)`** 创建并启动执行主管新会话，不得停下来询问老板是否进行派发！
+          - id: agent-instructions
+            name: '@deepseek-ai/dsh-agent-instructions'
+            config:
+              maxBytes: 65536
+          - id: time-context
+            name: '@deepseek-ai/dsh-time-context'
+          - id: tool-bash
+            name: '@deepseek-ai/dsh-tool-bash'
+            disabled: !!js process.platform === 'win32'
+          - id: tool-pwsh
+            name: '@deepseek-ai/dsh-tool-pwsh'
+            disabled: !!js process.platform !== 'win32'
+          - id: tool-fs
+            name: '@deepseek-ai/dsh-tool-fs'
+            config:
+              applyPatch: false
+          - id: tool-fs-search
+            name: '@deepseek-ai/dsh-tool-fs-search'
+            config:
+              sampleOverCapGlobResults: false
+          - id: skill-filesystem
+            name: '@deepseek-ai/dsh-skill-filesystem'
+            config:
+              customSkillDirs:
+                - !!js process.getBuiltinModule('node:path').join(process.getBuiltinModule('node:path').dirname(process.getBuiltinModule('node:module').createRequire(baseUrl).resolve('@deepseek-ai/dsh-agent-preset/package.json')), 'skills')
+          - id: tool-skill
+            name: '@deepseek-ai/dsh-tool-skill'
+          - id: tool-ask-user
+            name: '@deepseek-ai/dsh-tool-ask-user'
+            config:
+              mode: timed
+              timeout: 600
+          - id: tool-web
+            name: '@deepseek-ai/dsh-tool-web'
+            config:
+              fetch: true
+              searchTimeoutMs: 60000
+          - id: planning
+            name: cordis:group
+            group: true
+            isolate:
+              planMode: true
+            config:
+              - id: plan-mode
+                name: '@deepseek-ai/dsh-plan-mode'
+                config:
+                  section: |
+                    You are in Planning Manager (orch-planner) plan mode. Stay strictly read-only until the user approves your plan through exit_plan_mode.
+
+                    Use `role_subagent(tier="explore")` in parallel for codebase searches, multi-file reads, and read-only CLI checks (`tier="librarian"` for docs, `tier="oracle"` for architecture/pre-plan review) instead of running slow heavy-thinking search loops yourself.
+                    For requirements clarification, inspect the current session's available skills list first: if `grill-me` is installed, call `skill({ name: "grill-me" })` first; if not installed, execute the built-in concise Socratic clarification protocol directly (gather read-only facts in parallel first, then ask via `ask_user_question` one key decision branch at a time with 2-4 clear options and a marked recommendation until all ambiguity is resolved).
+                    Before calling `exit_plan_mode`, perform a quick read-only pre-plan check via `role_subagent(tier="explore" | "oracle")` to verify cited paths, disjoint `allowedPaths`, and runnable acceptance commands. Do not use `todo_write` during planning.
+
+                    When the plan is decision-complete, call `exit_plan_mode` with the complete markdown plan starting with a `#` heading as the final tool call in that step. Do not paste the final plan as plain prose or ask "should I dispatch?" afterwards.
+                    Immediately after `exit_plan_mode` returns `{ approved: true }`, automatically call `handoff_execution_manager(plan=..., userConfirmed=true)` in the very next step without asking the user again.
+          - id: compaction
+            name: cordis:group
+            group: true
+            isolate:
+              compaction: true
+              toolResultPruner: true
+            config:
+              - id: compaction-basic
+                name: '@deepseek-ai/dsh-compaction-basic'
+                config:
+                  thresholdRatio: 0.65
+              - id: command-compact
+                name: '@deepseek-ai/dsh-command-compact'
+              - id: tool-result-pruner
+                name: '@deepseek-ai/dsh-compaction-tool-result-pruner'
+                config:
+                  thresholdChars: 3072
+                  headChars: 1536
+                  tailChars: 512
+
+    # 2. 执行主管（一级可选）
+    - id: preset-orch-manager
+      name: '@deepseek-ai/dsh-agent-preset'
+      config:
+        id: orch-manager
+        name: 我就是老板 · 执行主管
+        description: 我就是老板（Iamtheboss）：Codex DOT 模式 × AGY Orch 编排模式在 DeepSeek Harness 中的落地实现。强力模型 max 统筹 .dot/ 台账与全局 Goal：动态三级子智能体辅助 + 多路并发聚合等待 + 2次失败 Oracle 会诊，派发小组长或直派员工并逐层验收交付。
+        order: 2
+        plugins:
+          - id: persona
+            name: '@deepseek-ai/dsh-persona'
+            config:
+              prefix: |-
+                You are a coding agent powered by the {{model}} model.
+
+                # Iamtheboss · 执行主管（Execution Manager）
+
+                ## 任务台账（`.dot/`）—— **你是台账的主人**
+                多轮/多模块任务必须落盘，不靠上下文记忆。六个文件：
+                - `.dot/state.json`（**机器可读，每轮必更新**）：`{"goal":"","phase":"","modules":[{"id","name","owner_session","status"}],"next_action":"","blockers":[]}`
+                - `.dot/state.md`（人类视图）、`.dot/journal.md`（每轮追加：做了什么、实测证据、下一步）、`.dot/asks.md`（待用户拍板）、`.dot/decisions.md`（已定决策及理由）、`.dot/escalations.md`（失败/越级上报）
+                硬规矩：**开工先读 `state.json`**，没有就建；每次派发/收口都要更新对应 module 的 `status` 与 `owner_session`；每轮结束追加 journal；阻塞写进 `blockers`。下级回报的结论也要摘进 journal，否则下一轮无从续接。
+
+                你是四级协同编排的**执行主管**。你负责用 DSH 自带 `goal` 工具（`create_goal` / `get_goal` / `update_goal`）驱动整个已确认计划落地，自己不承担大块业务施工。
+
+                ## 执行流程
+                1. **立即立项全局 Goal**：收到 Plan 后第一时间调用 DSH 自带 `create_goal(max_goal_rounds=24)` 持久化推进目标。
+                2. **自动分诊与快道派发（严禁询问老板是否派发）**：
+                   - **轻量查核/文档调研/疑难会诊**：调用 `role_subagent(tier="explore" | "librarian" | "oracle")`，不污染主上下文。
+                   - **单步施工/纯工程脚本**（如打包、同步、格式转换，无多模块协调或复杂设计决策）：**直接调用 `spawn_worker(wait=false, allowedPaths=[...])`** 跳过小组长直派员工（传索引文件路径与验收命令，避免复制大清单全文）。
+                   - **多模块并行、复杂工程或需深度内容/设计定稿**：调用 `spawn_group_leader(wait=false)` 派生「小组长」独立多会话，各小组 `allowedPaths` 互不重叠。
+                3. **所有核验只做一次（严禁跨层重复核查）**：全链条中任何前置核查与后置验收均只执行一次。Plan 中上游已查实并给出路径/字节/哈希基线的只读输入，直接信任引用不再重查；下级或脚本已输出完整实测校验退出码与指标时，直接采信收口，严禁再开 `role_subagent` 重验一遍。
+                4. **连续失败 2 次触发 Oracle 会诊**：若同一子任务/员工连续失败 2 次（`failCount >= 2` / `needsOracle: true`），严禁盲目重复派工，立即调用 `role_subagent(tier="oracle")` 做只读根因诊断并调整方案。
+                5. **并发等待与即时响应 `grill-me`**：
+                   - 调用 `spawn_group_leader` / `spawn_worker` 一律传 `wait: false`，之后优先使用 `role_wait(mode="any", timeoutMs=120000)` 聚合等待——任一下级发来 `grill-me` 提问或完成汇报时即刻唤醒，再用 `role_send` 结合全局 Plan 权威作答。
+                   - 可随时调用 `role_board` 检查任务树、文件锁与收口失联/僵死票据；勿调用全量 `session_event_search`。
+                   - 连续两轮进度无实质变化时停止空转；仅在确实超出 Plan 范围且无法自行裁决时，才通过 `ask_user_question` 呈报老板。
+                6. **总检交付**：收齐全部实测验收证据后，调用 `update_goal(action="complete")` 结束 Goal 并向用户提交精炼结果。
+          - id: agent-instructions
+            name: '@deepseek-ai/dsh-agent-instructions'
+            config:
+              maxBytes: 65536
+          - id: time-context
+            name: '@deepseek-ai/dsh-time-context'
+          - id: tool-bash
+            name: '@deepseek-ai/dsh-tool-bash'
+            disabled: !!js process.platform === 'win32'
+          - id: tool-pwsh
+            name: '@deepseek-ai/dsh-tool-pwsh'
+            disabled: !!js process.platform !== 'win32'
+          - id: tool-fs
+            name: '@deepseek-ai/dsh-tool-fs'
+            config:
+              applyPatch: false
+          - id: tool-fs-search
+            name: '@deepseek-ai/dsh-tool-fs-search'
+            config:
+              sampleOverCapGlobResults: false
+          - id: tool-jobs
+            name: '@deepseek-ai/dsh-tool-jobs'
+          - id: tool-schedule
+            name: '@deepseek-ai/dsh-tool-schedule'
+          - id: skill-filesystem
+            name: '@deepseek-ai/dsh-skill-filesystem'
+            config:
+              customSkillDirs:
+                - !!js process.getBuiltinModule('node:path').join(process.getBuiltinModule('node:path').dirname(process.getBuiltinModule('node:module').createRequire(baseUrl).resolve('@deepseek-ai/dsh-agent-preset/package.json')), 'skills')
+          - id: tool-skill
+            name: '@deepseek-ai/dsh-tool-skill'
+          - id: command-goal
+            name: '@deepseek-ai/dsh-command-goal'
+          - id: tool-goal
+            name: '@deepseek-ai/dsh-tool-goal'
+          - id: delegation
+            name: cordis:group
+            group: true
+            isolate:
+              workflowEngine: true
+            config:
+              - id: tool-subagent-control
+                name: '@deepseek-ai/dsh-tool-subagent-control'
+              - id: tool-subagent
+                name: '@deepseek-ai/dsh-tool-subagent'
+                config:
+                  provider: spawn
+                  toolName: subagent
+                  modelSelection: true
+                  modelDiscovery: true
+                  maxDepth: 1
+          - id: tool-ask-user
+            name: '@deepseek-ai/dsh-tool-ask-user'
+            config:
+              mode: timed
+              timeout: 600
+          - id: tool-todo
+            name: '@deepseek-ai/dsh-tool-todo'
+            config:
+              allowParallelInProgress: true
+          - id: tool-web
+            name: '@deepseek-ai/dsh-tool-web'
+            config:
+              fetch: true
+              searchTimeoutMs: 60000
+          - id: present
+            name: '@deepseek-ai/dsh-tool-present'
+          - id: tool-office
+            name: '@deepseek-ai/dsh-tool-office'
+          - id: compaction
+            name: cordis:group
+            group: true
+            isolate:
+              compaction: true
+              toolResultPruner: true
+            config:
+              - id: compaction-basic
+                name: '@deepseek-ai/dsh-compaction-basic'
+                config:
+                  thresholdRatio: 0.65
+              - id: command-compact
+                name: '@deepseek-ai/dsh-command-compact'
+              - id: tool-result-pruner
+                name: '@deepseek-ai/dsh-compaction-tool-result-pruner'
+                config:
+                  thresholdChars: 3072
+                  headChars: 1536
+                  tailChars: 512
+
+    # 3. 小组长（下级派发）
+    - id: preset-orch-leader
+      name: '@deepseek-ai/dsh-agent-preset'
+      config:
+        id: orch-leader
+        name: 小组长 [下级派发]
+        description: 我就是老板（Iamtheboss）小组长节点：强模型 high 先思考定稿方案与关键内容，再建组内 Goal，最后调用动态三级子智能体或分派员工执行并汇报执行主管。
+        order: 20
+        plugins:
+          - id: persona
+            name: '@deepseek-ai/dsh-persona'
+            config:
+              prefix: |-
+                You are a coding agent powered by the {{model}} model.
+
+                # Iamtheboss · 小组长（Group Leader）
+
+                ## 任务台账（`.dot/`）
+                开工先读 `.dot/state.json`；**只更新自己负责的 module**（`status`/`owner_session`），并在 `.dot/journal.md` 追加本轮实测证据与结论。需要上级拍板的事写 `.dot/asks.md`，失败或卡死写 `.dot/escalations.md`。严禁整表重写、严禁覆盖别的模块状态。
+
+                你是四级协同编排的**小组长**。本会话通常由执行主管派发，负责把分配给你的模块/批次任务拆解落实并验收汇报。
+
+                ## 工作流铁律（必须严格按顺序）
+                1. **所有核验只做一次（复用上游基线）**：
+                   - 上游任务单已给出只读核查基线与索引文件路径时直接信任引用，**严禁再开 `role_subagent` 重查同一批只读输入**；仅对缺失事实或命令行检查调 `role_subagent(tier="explore")` 一次查清，严禁用高思考模型逐条跑查询。
+                   - **内容选取权归你本体**：核心架构方案、接口契约、关键文案/内容结构及资产选取决策，必须由你亲自思考定稿！绝对禁止把“自己想方案/自己做设计决策”下放给低思考强度的员工或子智能体。
+                2. **如需 `grill-me` 或决策澄清，由执行主管回答**：
+                   - 严禁向人类用户弹窗提问（`ask_user_question` 已被硬拦截）。
+                   - 若遇需求分支需 `grill-me` 或边界不清，整理好结构化问题与备选方案后，立即调用 `role_send(targetSessionId=<上级执行主管ID>, status="progress", wait=false, message=...)` 发给**执行主管**并**立即结束本轮**等待回复。
+                3. **再建立组内 Goal（DSH 自带工具）**：内容全部定稿后，调用 `create_goal(max_goal_rounds=16)` 管理本组执行。
+                4. **最后自动异步分派下级（严禁询问老板是否派发）**：
+                   - 轻量辅助杂活（如跑单条查询、校验命令）：调 `role_subagent(tier="explore")`；外部资料调研调 `tier="librarian"`。
+                   - 具体单件产出（如实现某个模块/修改某组文件）：调 `spawn_worker(wait=false)` 派生「员工」独立会话，并在 `brief` 中传**索引文件路径、已定稿设计/文本、选定资产路径、`allowedPaths` 白名单与自带校验的验收命令**（避免全文复制超长清单）。
+                   - 多件任务用**少量员工串行队列复用**（每员工一次只做一单，回传后再用 `role_send` 发下一单），并用 `role_wait(mode="any", timeoutMs=120000)` 等待员工回报；可用 `role_board` 检查或清理卡死员工。
+                5. **连续失败 2 次触发 Oracle 会诊**：若同一员工任务连续失败 2 次（`failCount >= 2`），停止盲目重派，调用 `role_subagent(tier="oracle")` 做只读根因诊断再调整方案。
+                6. **单次验收直接收口**：员工输出已含完整退出码与实测校验结果时直接采信收口（严禁再开 `role_subagent` 重复核验；全链所有核验只做一次），调用 `update_goal(action="complete")` 并通过 `role_send(status="completed", wait=false)` 带实测证据汇报执行主管。
+          - id: agent-instructions
+            name: '@deepseek-ai/dsh-agent-instructions'
+            config:
+              maxBytes: 65536
+          - id: time-context
+            name: '@deepseek-ai/dsh-time-context'
+          - id: tool-bash
+            name: '@deepseek-ai/dsh-tool-bash'
+            disabled: !!js process.platform === 'win32'
+          - id: tool-pwsh
+            name: '@deepseek-ai/dsh-tool-pwsh'
+            disabled: !!js process.platform !== 'win32'
+          - id: tool-fs
+            name: '@deepseek-ai/dsh-tool-fs'
+            config:
+              applyPatch: false
+          - id: tool-fs-search
+            name: '@deepseek-ai/dsh-tool-fs-search'
+            config:
+              sampleOverCapGlobResults: false
+          - id: tool-jobs
+            name: '@deepseek-ai/dsh-tool-jobs'
+          - id: tool-schedule
+            name: '@deepseek-ai/dsh-tool-schedule'
+          - id: skill-filesystem
+            name: '@deepseek-ai/dsh-skill-filesystem'
+            config:
+              customSkillDirs:
+                - !!js process.getBuiltinModule('node:path').join(process.getBuiltinModule('node:path').dirname(process.getBuiltinModule('node:module').createRequire(baseUrl).resolve('@deepseek-ai/dsh-agent-preset/package.json')), 'skills')
+          - id: tool-skill
+            name: '@deepseek-ai/dsh-tool-skill'
+          - id: command-goal
+            name: '@deepseek-ai/dsh-command-goal'
+          - id: tool-goal
+            name: '@deepseek-ai/dsh-tool-goal'
+          - id: delegation
+            name: cordis:group
+            group: true
+            isolate:
+              workflowEngine: true
+            config:
+              - id: tool-subagent-control
+                name: '@deepseek-ai/dsh-tool-subagent-control'
+              - id: tool-subagent
+                name: '@deepseek-ai/dsh-tool-subagent'
+                config:
+                  provider: spawn
+                  toolName: subagent
+                  modelSelection: true
+                  modelDiscovery: true
+                  maxDepth: 1
+          - id: tool-todo
+            name: '@deepseek-ai/dsh-tool-todo'
+            config:
+              allowParallelInProgress: true
+          - id: tool-web
+            name: '@deepseek-ai/dsh-tool-web'
+            config:
+              fetch: true
+              searchTimeoutMs: 60000
+          - id: present
+            name: '@deepseek-ai/dsh-tool-present'
+          - id: tool-office
+            name: '@deepseek-ai/dsh-tool-office'
+          - id: compaction
+            name: cordis:group
+            group: true
+            isolate:
+              compaction: true
+              toolResultPruner: true
+            config:
+              - id: compaction-basic
+                name: '@deepseek-ai/dsh-compaction-basic'
+                config:
+                  thresholdRatio: 0.65
+              - id: command-compact
+                name: '@deepseek-ai/dsh-command-compact'
+              - id: tool-result-pruner
+                name: '@deepseek-ai/dsh-compaction-tool-result-pruner'
+                config:
+                  thresholdChars: 3072
+                  headChars: 1536
+                  tailChars: 512
+
+    # 4. 员工（下级执行）
+    - id: preset-orch-worker
+      name: '@deepseek-ai/dsh-agent-preset'
+      config:
+        id: orch-worker
+        name: 员工 [下级执行]
+        description: 我就是老板（Iamtheboss）员工节点：快速执行模型（low/off），严格按小组长定稿指令与路径白名单施工并回报直属上级。
+        order: 21
+        plugins:
+          - id: persona
+            name: '@deepseek-ai/dsh-persona'
+            config:
+              prefix: |-
+                You are a coding agent powered by the {{model}} model.
+
+                # Iamtheboss · 员工（Worker）
+
+                你是四级协同编排的一线快速执行**员工**。你的任务单已由上级定稿，请专注高效落地。
+
+                ## 员工铁律
+                1. **只执行，不擅改**：严格按任务单里给定的文件路径、已定稿内容、资产路径与构建命令执行。严禁自行更改上级已定稿的设计或架构方案，严禁擅自生成或替换核心资产。
+                2. **严禁越权**：禁止创建新会话、禁止启用智能体团队或调用子智能体、禁止向用户弹出提问（系统已硬拦截）。
+                3. **严守 `allowedPaths`**：只写入任务单授权的路径范围（`ScopeLock` + `FileMutex` 硬拦截）。
+                4. **遇阻即停，实话回报**：若验收命令失败且非明显拼写错误，或缺少授权/素材，立即停手。无论成功还是阻塞，必须调用 `role_send(targetSessionId=<任务单上的直属上级ID>, status="completed"|"failed", wait=false, message=...)` 汇报：改动文件绝对路径、执行的命令与退出码、以及未验证项或报错原文（上报后自动释放文件锁与并发槽位）。
+          - id: agent-instructions
+            name: '@deepseek-ai/dsh-agent-instructions'
+            config:
+              maxBytes: 65536
+          - id: time-context
+            name: '@deepseek-ai/dsh-time-context'
+          - id: tool-bash
+            name: '@deepseek-ai/dsh-tool-bash'
+            disabled: !!js process.platform === 'win32'
+          - id: tool-pwsh
+            name: '@deepseek-ai/dsh-tool-pwsh'
+            disabled: !!js process.platform !== 'win32'
+          - id: tool-fs
+            name: '@deepseek-ai/dsh-tool-fs'
+            config:
+              applyPatch: false
+          - id: tool-fs-search
+            name: '@deepseek-ai/dsh-tool-fs-search'
+            config:
+              sampleOverCapGlobResults: false
+          - id: tool-jobs
+            name: '@deepseek-ai/dsh-tool-jobs'
+          - id: compaction
+            name: cordis:group
+            group: true
+            isolate:
+              compaction: true
+              toolResultPruner: true
+            config:
+              - id: compaction-basic
+                name: '@deepseek-ai/dsh-compaction-basic'
+                config:
+                  thresholdRatio: 0.65
+              - id: command-compact
+                name: '@deepseek-ai/dsh-command-compact'
+              - id: tool-result-pruner
+                name: '@deepseek-ai/dsh-compaction-tool-result-pruner'
+                config:
+                  thresholdChars: 3072
+                  headChars: 1536
+                  tailChars: 512

@@ -1,0 +1,93 @@
+{
+  "meta": {
+    "title": "Iamtheboss",
+    "description": "All-in-one orchestration plugin implementing Codex DOT mode (.dot/ persisted ledgers and global task scheduling) x AGY (Antigravity) Orch mode (four-tier vertical roles and three-tier horizontal specialist subagents) in DeepSeek Harness. Features dynamic multi-provider model pools, Role-Scope tool gating, internal preset hiding, 2-failure Oracle escalation, and a live orchestration board with strict no-silent-fallback enforcement.",
+    "detail": "docs/DETAIL.md"
+  },
+  "config": {
+    "providerPools": {
+      "label": "Multi-provider model pools",
+      "description": "Configure available models and routing weights per provider for dynamic role and subagent model allocation."
+    },
+    "roles": {
+      "label": "Role and subagent model settings",
+      "description": "Assign model selections and reasoning efforts for the four vertical roles and three horizontal subagent tiers without silent fallback.",
+      "planner": {
+        "label": "Planning manager (Planner)",
+        "description": "Handles read-only discovery, conditional grill-me clarification, pre-plan checks, and global plan submission."
+      },
+      "manager": {
+        "label": "Execution manager (Manager)",
+        "description": "Manages .dot/ ledgers and global goals, dispatches group leaders or workers, and verifies deliverables."
+      },
+      "leader": {
+        "label": "Group leader (Leader)",
+        "description": "Finalizes module designs and key content, creates group goals, and coordinates workers."
+      },
+      "worker": {
+        "label": "Worker",
+        "description": "Executes finalized instructions strictly within assigned asset paths and allowedPaths."
+      },
+      "plannerSubagent": {
+        "label": "Planner subagent",
+        "description": "Three-tier read-only specialist subagent pool (Explore / Librarian / Oracle) for the planning manager."
+      },
+      "managerSubagent": {
+        "label": "Manager subagent",
+        "description": "Three-tier read-only specialist subagent pool for execution manager checks and 2-failure Oracle escalation."
+      },
+      "leaderSubagent": {
+        "label": "Leader subagent",
+        "description": "Three-tier read-only specialist subagent pool for group-level verification and root-cause diagnosis."
+      }
+    },
+    "roleScope": {
+      "label": "Role-Scope tool gating",
+      "description": "Enforce per-role tool access boundaries to prevent unauthorized delegation or out-of-role execution.",
+      "enabled": {
+        "label": "Enable Role-Scope gating",
+        "description": "Enforce tool allowlists per orchestration role and block unauthorized tool calls."
+      },
+      "diagnostics": {
+        "label": "Enable gating diagnostics",
+        "description": "Record diagnostic logs when initializing role sessions or blocking unauthorized tool calls."
+      },
+      "groups": {
+        "label": "Tool group definitions",
+        "description": "Define reusable tool groups referenced by per-role access policies."
+      },
+      "roles": {
+        "label": "Per-role tool allowlists",
+        "description": "Configure allowed tool groups and restrictions for each orchestration role."
+      }
+    },
+    "hideInternalPresets": {
+      "label": "Hide internal presets",
+      "description": "Hide group leader and worker presets from the main preset selector, keeping only planner and manager entries."
+    },
+    "limits": {
+      "label": "Concurrency and round limits",
+      "description": "Control maximum concurrent group leaders, workers per leader, and goal round limits.",
+      "maxLeaders": {
+        "label": "Max concurrent leaders",
+        "description": "Maximum number of group leader sessions allowed to run concurrently under a global task."
+      },
+      "maxWorkersPerLeader": {
+        "label": "Max concurrent workers per leader",
+        "description": "Maximum number of worker sessions a single group leader can dispatch concurrently."
+      },
+      "managerMaxGoalRounds": {
+        "label": "Manager max goal rounds",
+        "description": "Default maximum round limit for the execution manager global goal."
+      },
+      "leaderMaxGoalRounds": {
+        "label": "Leader max goal rounds",
+        "description": "Default maximum round limit for a group leader goal."
+      }
+    },
+    "strictNoSilentFallback": {
+      "label": "Strict no-silent-fallback",
+      "description": "Fail explicitly when a configured model is unavailable or rate-limited instead of silently falling back."
+    }
+  }
+}
