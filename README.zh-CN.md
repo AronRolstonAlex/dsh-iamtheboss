@@ -2,7 +2,7 @@
 
 # 我就是老板 (Iamtheboss)
 
-[![Version](https://img.shields.io/badge/version-1.0.0-4f6ef7.svg)](./CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-1.0.1-4f6ef7.svg)](./CHANGELOG.md)
 [![License: MIT](https://img.shields.io/badge/License-MIT-15803d.svg)](./LICENSE)
 [![DeepSeek Harness](https://img.shields.io/badge/DeepSeek%20Harness-Plugin-3b82f6.svg)](https://github.com/deepseek-ai/deepseek-harness)
 

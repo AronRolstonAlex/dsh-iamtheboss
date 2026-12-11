@@ -4,6 +4,23 @@ All notable changes to **我就是老板 (Iamtheboss)** (`iamtheboss`) will be d
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.0.1] - 2026-12-11
+
+### Changed
+- **Unified `free` Provider Adaptation (`lib/config.js`, `lib/client.js`)**:
+  - Updated `free` category mapping and default subagent pools to `free` + `aggregate/auto`, with lossless migration from legacy `free-aggregate` configs and unqualified model names.
+  - Raised live catalog discovery budgets for slow multi-account catalogs (`free` provider timeout `25s`, per-model resolve `10s`, concurrency `20`), and defaulted `listProviderCatalog` to `includeUnconfigured = false`.
+  - Displayed `free` models as flat `模型名 (子供应商)` options (e.g. `Claude Plan A (可乐AI (1))`) and filtered unconfigured built-ins and 0-model providers out of active pool & selector lists while highlighting `error` providers cleanly.
+- **Settings Grid Proportions (`lib/client.js`)**:
+  - Widened model `<select>` columns (`minmax(0, 1fr)`) and compacted reasoning-effort `<select>` columns (`96px`) in both provider subagent pools and 4-tier role rows.
+
+### Fixed
+- **Planning Manager (`orch-planner`) Auto-Model Sync & Plan Mode Activation (`lib/guards.js`)**:
+  - Fixed `installPlanAutoMode` throwing `session append cannot reenter while another append is being published` when switching into `orch-planner` via `session/event` / `agent-preset/selected` by deferring `planMode.set(live, true)` with `queueMicrotask`.
+  - Fixed `installPlannerModelSync` skipping `roles.planner` auto-selection whenever prior `model/selection` events existed under earlier presets (`standard`, reused blank sessions); now only explicit `model/selection` recorded after entering `orch-planner` overrides auto-sync, while `agent/created` awaits sync and post-preflight checks verify the active preset hasn't changed.
+  - Preferred `agentPresets.presetForSession` over deprecated `sessionProjections.stateOf(..., 'agentPreset')` in `resolveSessionPresetId`.
+  - Added regression tests covering unified `free` adaptation, UI rendering, and real `@deepseek-ai/dsh-*` runtime preset-switching behavior (`test/iamtheboss.test.mjs`).
+
 ## [1.0.0] - 2026-12-08
 
 ### Added

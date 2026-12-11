@@ -7,9 +7,12 @@ import { fileURLToPath } from 'node:url';
 
 import {
   ROLE_IDS,
+  categoryForProvider,
+  deriveCategoryCatalogFromProviders,
   invalidateProviderCatalogCache,
   listProviderCatalog,
   preflightRoute,
+  providerForCategory,
   readSettingsSnapshot,
   resolveTargetRoute,
   validateSettingsPayload,
@@ -1590,7 +1593,11 @@ test('listProviderCatalog: API & plugin source tags, error isolation, non-reason
     },
   });
 
-  const catalog1 = await listProviderCatalog(ctx, { settings });
+  const catalogDefault = await listProviderCatalog(ctx, { settings });
+  assert.equal(fetchCount, 1);
+  assert.equal(catalogDefault.some((p) => p.id === 'unconfigured-api'), false);
+
+  const catalog1 = await listProviderCatalog(ctx, { settings, includeUnconfigured: true });
   assert.equal(fetchCount, 1);
 
   const ds = catalog1.find((p) => p.id === 'deepseek-official');
@@ -1974,6 +1981,338 @@ test('rpc v1.0.0 round-trip: get -> refreshCatalog -> save strips legacy keys an
   assert.equal(saveRes.value.settings.hideInternalPresets, false);
   assert.equal(saveRes.value.settings.roleScope.enabled, false);
   assert.equal(saveRes.value.settings.providerPools['deepseek-official'].explore.model, 'deepseek-chat');
+});
+
+test('unified free provider adaptation: category mapping, legacy free-aggregate migration & resolveModelInfo fault isolation', async () => {
+  assert.equal(providerForCategory('free'), 'free');
+  assert.equal(providerForCategory('free-aggregate'), 'free');
+  assert.equal(categoryForProvider('free'), 'free');
+  assert.equal(categoryForProvider('free-aggregate'), 'free');
+
+  const migrated = readSettingsSnapshot({
+    providerPools: {
+      'free-aggregate': {
+        explore: { model: 'auto', reasoningEffort: 'none' },
+        librarian: { model: 'deepseek-v4-1-flash', reasoningEffort: 'medium' },
+        oracle: { model: 'qiniuapi/deepseek/deepseek-v4.1-flash-1017', reasoningEffort: 'high' },
+      },
+    },
+    roles: {
+      worker: { category: 'free', model: 'auto', reasoningEffort: 'none' },
+      leader: { provider: 'free-aggregate', model: 'minimax-m4', reasoningEffort: 'high' },
+    },
+  });
+
+  assert.equal('free-aggregate' in migrated.providerPools, false);
+  assert.deepEqual(migrated.providerPools.free.explore, { model: 'aggregate/auto', reasoningEffort: 'none' });
+  assert.deepEqual(migrated.providerPools.free.librarian, { model: 'aggregate/deepseek-v4-1-flash', reasoningEffort: 'medium' });
+  assert.deepEqual(migrated.providerPools.free.oracle, { model: 'qiniuapi/deepseek/deepseek-v4.1-flash-1017', reasoningEffort: 'high' });
+  assert.equal(migrated.roles.worker.provider, 'free');
+  assert.equal(migrated.roles.worker.model, 'aggregate/auto');
+  assert.equal(migrated.roles.leader.provider, 'free');
+  assert.equal(migrated.roles.leader.model, 'aggregate/minimax-m4');
+
+  const mockLlm = {
+    listProviders: () => [{ id: 'free', name: 'free' }],
+    listConfigurableProviders: () => [],
+    listModels: async () => [
+      { id: 'aggregate/auto', name: 'free聚合 / Auto（聚合 · 跨渠道）' },
+      { id: 'code28~acc1/claude-plan-a', name: '可乐AI (1) / Claude Plan A' },
+      { id: 'qiniuapi/deepseek/deepseek-v4.1-flash-1017', name: '七牛云 / DeepSeek V4.1 Flash' },
+    ],
+    resolveModelInfo: async (_provider, modelId) => {
+      if (modelId === 'code28~acc1/claude-plan-a') {
+        throw new Error('SINGLE_MODEL_RESOLVE_FAILED');
+      }
+      return {
+        id: modelId,
+        reasoning: { efforts: [{ id: 'none' }, { id: 'high' }], defaultEffort: 'high' },
+      };
+    },
+  };
+
+  const catalog = await listProviderCatalog({ get: (k) => (k === 'llm' ? mockLlm : undefined) }, {
+    forceRefresh: true,
+    settings: migrated,
+  });
+  assert.equal(catalog.length, 1);
+  assert.equal(catalog[0].id, 'free');
+  assert.equal(catalog[0].status, 'ready');
+  assert.equal(catalog[0].models.length, 3);
+  assert.equal(catalog[0].models[1].id, 'code28~acc1/claude-plan-a');
+  assert.equal(catalog[0].models[1].supportsReasoning, false);
+  assert.equal(catalog[0].models[2].supportsReasoning, true);
+
+  const categories = deriveCategoryCatalogFromProviders(catalog);
+  const freeCat = categories.find((c) => c.id === 'free');
+  assert.equal(freeCat.provider, 'free');
+  assert.equal(freeCat.available, true);
+  assert.equal(freeCat.models.length, 3);
+});
+
+test('client.js renders grouped free sub-provider selector and separates error vs unconfigured providers', async () => {
+  const code = fs.readFileSync(path.join(PKG_DIR, 'lib/client.js'), 'utf8');
+  let loadedModule;
+  const slotsRegistered = [];
+
+  function flattenTree(node, out = []) {
+    if (node == null || typeof node === 'boolean') return out;
+    if (Array.isArray(node)) {
+      for (const item of node) flattenTree(item, out);
+      return out;
+    }
+    if (typeof node === 'object') {
+      out.push(node);
+      if (Array.isArray(node.children)) flattenTree(node.children, out);
+    }
+    return out;
+  }
+
+  const sampleSettings = {
+    providerPools: { free: { explore: { model: 'aggregate/auto', reasoningEffort: '' }, librarian: { model: '', reasoningEffort: '' }, oracle: { model: '', reasoningEffort: '' } } },
+    roles: { planner: { mode: 'followDefault', provider: '', model: '', reasoningEffort: '' }, manager: { followPlanner: true, mode: 'followDefault', provider: '', model: '', reasoningEffort: '' }, leader: { mode: 'followDefault', provider: '', model: '', reasoningEffort: '' }, worker: { mode: 'followDefault', provider: '', model: '', reasoningEffort: '' } },
+    roleScope: { enabled: true, diagnostics: false, groups: {}, roles: {} },
+    hideInternalPresets: true,
+    limits: { maxLeaders: 2, maxWorkersPerLeader: 3, managerMaxGoalRounds: 24, leaderMaxGoalRounds: 16 },
+    strictNoSilentFallback: true,
+  };
+  const stateValues = [
+    'pools', false, false, null, false, '', '', '', '',
+    [
+      {
+        id: 'free',
+        name: 'free',
+        sourceType: 'plugin',
+        status: 'ready',
+        models: [
+          { id: 'aggregate/auto', name: 'free聚合 / Auto', efforts: [], supportsReasoning: false },
+          { id: 'code28~acc1/claude-plan-a', name: '可乐AI (1) / Claude Plan A', efforts: [], supportsReasoning: false },
+        ],
+      },
+      { id: 'empty-account', name: 'DeepSeek Account', sourceType: 'api', status: 'ready', models: [] },
+      { id: 'broken-api', name: 'Broken API', sourceType: 'api', status: 'error', errorMessage: 'boom', models: [] },
+      { id: 'openai', name: 'OpenAI', sourceType: 'api', status: 'unconfigured', configurable: { settingsNs: 'llm-pi-ai', settingsPath: [] }, models: [] },
+    ],
+    { groups: {}, roles: {} },
+    sampleSettings,
+    sampleSettings,
+    [],
+    [],
+    true,
+    'plannerSubagent',
+  ];
+  let idx = 0;
+
+  const mockReact = {
+    createElement: (type, props, ...children) => ({ type, props: props || {}, children }),
+    useState: (init) => (idx < stateValues.length
+      ? [stateValues[idx++], () => {}]
+      : [typeof init === 'function' ? init() : init, () => {}]),
+    useEffect: () => {},
+    useLayoutEffect: () => {},
+    useCallback: (fn) => fn,
+    useMemo: (fn) => fn(),
+    useRef: (v) => ({ current: v }),
+    useSyncExternalStore: (_sub, snap) => snap(),
+  };
+
+  const sandbox = {
+    window: {
+      __ModuleLoader__: { load(mod) { loadedModule = mod; } },
+      addEventListener() {},
+      removeEventListener() {},
+    },
+    Object,
+    Array,
+    Map,
+    Set,
+    JSON,
+    Error,
+    TypeError,
+    Number,
+    String,
+    Boolean,
+    Promise,
+    structuredClone,
+    console,
+    fetch: async () => ({ ok: true, text: async () => JSON.stringify({ ok: true, value: {} }) }),
+  };
+
+  vm.runInNewContext(code, sandbox);
+  const clientExports = loadedModule.factory((id) => {
+    if (id === 'react') return mockReact;
+    throw new Error(`unexpected require: ${id}`);
+  });
+
+  clientExports.apply({
+    locale: { bind: () => (k) => k, register: () => () => {} },
+    slots: {
+      inject: (_name, cb) => {
+        const res = cb();
+        if (res && typeof res[Symbol.iterator] === 'function') [...res];
+        return () => {};
+      },
+      register: (opts, comp) => {
+        slotsRegistered.push({ opts, comp });
+        return () => {};
+      },
+    },
+    sessions: { open() {} },
+    effect: (fn) => fn(),
+    inject: () => {},
+  });
+
+  const settingsSlot = slotsRegistered.find((s) => s.opts.name === 'settings.section' && s.opts.id === 'iamtheboss');
+  assert.ok(settingsSlot);
+
+  function expand(node) {
+    if (node == null || typeof node === 'boolean' || typeof node === 'string' || typeof node === 'number') return node;
+    if (Array.isArray(node)) return node.map(expand);
+    if (typeof node.type === 'function') {
+      return expand(node.type({ ...(node.props || {}), children: node.children }));
+    }
+    return { ...node, children: (node.children || []).map(expand) };
+  }
+
+  const injectedProps = typeof settingsSlot.opts.inject === 'function' ? settingsSlot.opts.inject() : {};
+  const tree = expand(mockReact.createElement(settingsSlot.comp, injectedProps));
+  const nodes = flattenTree(tree);
+  const options = nodes.filter((n) => n.type === 'option');
+  const optionLabels = options.map((o) => (o.children || []).join(''));
+  assert.ok(optionLabels.includes('Auto (free聚合)'));
+  assert.ok(optionLabels.includes('Claude Plan A (可乐AI (1))'));
+  assert.equal(nodes.filter((n) => n.type === 'optgroup').length, 0);
+  assert.equal(nodes.filter((n) => n.type === 'select' && n.props['aria-label'] === '筛选 free 二级渠道').length, 0);
+
+  const textChunks = [];
+  (function collectText(n) {
+    if (typeof n === 'string') textChunks.push(n);
+    else if (Array.isArray(n)) n.forEach(collectText);
+    else if (n && typeof n === 'object' && Array.isArray(n.children)) n.children.forEach(collectText);
+  })(tree);
+  const allText = textChunks.join('\n');
+  assert.equal(allText.includes('DeepSeek Account'), false);
+  assert.match(allText, /无模型 1/);
+  assert.match(allText, /异常供应商 \(1\)/);
+  assert.match(allText, /未配置的宿主内置供应商 \(1\)/);
+});
+
+test('real DSH runtime: switching standard (with prior model/selection) -> orch-planner activates planMode without reentry error and syncs planner model', async () => {
+  const { Context } = await import('@deepseek-ai/cordis');
+  const { default: Loader } = await import('@deepseek-ai/cordis-plugin-loader');
+  const { default: SessionService } = await import('@deepseek-ai/dsh-session');
+  const { default: SessionProjections } = await import('@deepseek-ai/dsh-session-projection');
+  const { default: SystemPrompt } = await import('@deepseek-ai/dsh-system-prompt');
+  const { default: ToolsService } = await import('@deepseek-ai/dsh-tools');
+  const { default: AgentRegistry } = await import('@deepseek-ai/dsh-agent');
+  const { default: AgentLoop } = await import('@deepseek-ai/dsh-agent-loop');
+  const { default: AgentPresetRegistry } = await import('@deepseek-ai/dsh-agent-preset-registry');
+
+  const tmpDir = fs.mkdtempSync('/tmp/iamtheboss-real-sync-');
+  const ctx = new Context();
+  const warnings = [];
+  ctx.logger = { warn: (m) => warnings.push(String(m)), info: () => {}, error: () => {}, debug: () => {} };
+  ctx.baseUrl = `file://${path.join(PKG_DIR, 'package.json')}`;
+  ctx.provide('llm', {
+    async resolveCallConfig(q) { return q; },
+    async resolveModelInfo() {
+      return { id: 'gemini-4-neon', reasoning: { efforts: [{ id: 'high' }, { id: 'xhigh' }], defaultEffort: 'high' } };
+    },
+    listProviders() { return [{ id: 'agy-acp', name: 'Antigravity' }]; },
+    listModels() { return []; },
+  });
+  ctx.provide('storageDomain', {
+    resolve: (domain) => ({ file: (name) => path.join(tmpDir, `${domain}-${name}.json`) }),
+  });
+
+  ctx.plugin(Loader, {});
+  ctx.plugin(SessionProjections);
+  ctx.plugin(SessionService);
+  ctx.plugin(SystemPrompt);
+  ctx.plugin(ToolsService);
+  ctx.plugin(AgentRegistry);
+  ctx.plugin(AgentLoop);
+  ctx.plugin(AgentPresetRegistry, { default: 'standard' });
+
+  try {
+    await new Promise((resolve) => {
+      ctx.inject(['sessionProjections', 'sessions', 'agents', 'agentPresets', 'tools', 'systemPrompt'], resolve);
+    });
+    await ctx.agentPresets.register({ id: 'standard', name: 'Standard', plugins: [] });
+    await ctx.agentPresets.register({
+      id: ROLE_IDS.PLANNER,
+      name: 'Planning Manager',
+      plugins: [
+        { id: 'plan-mode', name: '@deepseek-ai/dsh-plan-mode', isolate: { planMode: true }, config: { section: 'Plan section' } },
+      ],
+    });
+
+    const ticketStore = createTicketStore(ctx);
+    await ticketStore.init();
+    const config = {
+      roles: {
+        planner: { mode: 'explicit', provider: 'agy-acp', model: 'gemini-4-neon', reasoningEffort: 'high' },
+      },
+    };
+    installPlanAutoMode(ctx, ticketStore);
+    installPlannerModelSync(ctx, config, ticketStore);
+
+    // 1. User starts in standard, manually picks a model first, then switches to orch-planner before turn 1
+    const { agent: a1 } = await ctx.agents.create({
+      sessionId: 'real-s1',
+      agentOptions: { provider: 'free', model: 'qiniuapi/deepseek/deepseek-v4.1-flash-1017' },
+      meta: { cwd: tmpDir, agentPreset: 'standard' },
+      setup: async (agentCtx) => { await ctx.agentPresets.mount(agentCtx, 'standard'); },
+    });
+    a1.model.select({ provider: 'free', model: 'baizhi/deepseek-flash' });
+    await ctx.agentPresets.select(a1, ROLE_IDS.PLANNER);
+    await new Promise((r) => setTimeout(r, 40));
+
+    assert.deepEqual(a1.model.current(), {
+      provider: 'agy-acp',
+      model: 'gemini-4-neon',
+      reasoningEffort: 'high',
+    });
+    assert.equal(ctx.agentPresets.serviceFor(a1, 'planMode')?.get(a1)?.active, true);
+    assert.deepEqual(warnings, []);
+
+    // 2. Toggle orch-planner -> standard (change model) -> orch-planner again before turn 1
+    await ctx.agentPresets.select(a1, 'standard');
+    a1.model.select({ provider: 'free', model: 'sensenova/glm-5.3' });
+    await ctx.agentPresets.select(a1, ROLE_IDS.PLANNER);
+    await new Promise((r) => setTimeout(r, 40));
+    assert.deepEqual(a1.model.current(), {
+      provider: 'agy-acp',
+      model: 'gemini-4-neon',
+      reasoningEffort: 'high',
+    });
+
+    // 3. Explicit manual override *after* entering orch-planner must be respected if agent/created fires again before turn 1
+    a1.model.select({ provider: 'agy-acp', model: 'gemini-4-hydrogen', reasoningEffort: 'xhigh' });
+    await ctx.serial(a1.ctx, 'agent/created', { agent: a1, source: 'resume' });
+    assert.deepEqual(a1.model.current(), {
+      provider: 'agy-acp',
+      model: 'gemini-4-hydrogen',
+      reasoningEffort: 'xhigh',
+    });
+
+    // 4. Direct creation with orch-planner sets both planMode and planner model synchronously by create completion
+    const { agent: a2 } = await ctx.agents.create({
+      sessionId: 'real-s2',
+      agentOptions: { provider: 'free', model: 'qiniuapi/deepseek/deepseek-v4.1-flash-1017' },
+      meta: { cwd: tmpDir, agentPreset: ROLE_IDS.PLANNER },
+      setup: async (agentCtx) => { await ctx.agentPresets.mount(agentCtx, ROLE_IDS.PLANNER); },
+    });
+    assert.equal(ctx.agentPresets.serviceFor(a2, 'planMode')?.get(a2)?.active, true);
+    assert.deepEqual(a2.model.current(), {
+      provider: 'agy-acp',
+      model: 'gemini-4-neon',
+      reasoningEffort: 'high',
+    });
+  } finally {
+    await ctx.stop?.();
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
 });
 
 
