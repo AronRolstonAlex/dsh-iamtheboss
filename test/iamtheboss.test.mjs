@@ -994,10 +994,33 @@ test('plan auto-mode, goal authority bridge, auto-approve dispatch, auto-enabled
   assert.equal(plannerComms.send, true);
   assert.equal(plannerComms.receive, true);
 
-  // Already has plan/mode event -> should not re-enter plan mode
-  plannerEvents.push({ type: 'plan/mode', data: { active: false } });
+  // Explicit /plan off -> should respect user override and not re-enter plan mode
+  plannerEvents.push(
+    { type: 'plan/mode', data: { active: true } },
+    { type: 'command/run', data: { commandId: 'cmd-off-1', name: 'plan', args: 'off' } },
+    { type: 'plan/mode', data: { active: false } },
+    { type: 'command/done', data: { commandId: 'cmd-off-1', kind: 'success' } },
+  );
   await ctx.emitSerial('agent/created', { agent: plannerAgent });
   assert.equal(planSetCalls.length, 1);
+
+  // Plan exit via exit_plan_mode during open turn -> stays off mid-turn, auto re-enters on turn/end
+  plannerEvents.push(
+    { type: 'command/run', data: { commandId: 'cmd-on-1', name: 'plan', args: '' } },
+    { type: 'plan/mode', data: { active: true } },
+    { type: 'command/done', data: { commandId: 'cmd-on-1', kind: 'success' } },
+    { type: 'turn/start', data: { turn: 2 } },
+    { type: 'plan/mode', data: { active: false } },
+  );
+  planStateBySession.set(plannerAgent.id, false);
+  await ctx.runWaterfall('agent/pre-step', { agent: plannerAgent }, async () => ({ kind: 'allow', messages: [] }));
+  assert.equal(planSetCalls.length, 1);
+
+  plannerEvents.push({ type: 'turn/end', data: { turn: 2, reason: { kind: 'completed' } } });
+  await ctx.emitSerial('session/event', plannerAgent.session, { type: 'turn/end', data: { turn: 2 } });
+  await new Promise((r) => setTimeout(r, 10));
+  assert.equal(planSetCalls.length, 2);
+  assert.deepEqual(planSetCalls[1], { id: 'session-planner-auto', active: true });
 
   // 2. Planner can call role_subagent (routes to plannerSubagent fast pool)
   const plnSubRes = await ctx._tools.get('role_subagent').execute(
@@ -2309,6 +2332,30 @@ test('real DSH runtime: switching standard (with prior model/selection) -> orch-
       model: 'gemini-4-neon',
       reasoningEffort: 'high',
     });
+
+    // 5. After exit_plan_mode exits plan mode in a handoff turn, turn/end automatically re-activates plan mode
+    const a2PlanMode = ctx.agentPresets.serviceFor(a2, 'planMode');
+    a2.session.append('turn/start', { turn: 1 });
+    a2.session.append('step/start', { turn: 1, step: 1 });
+    a2.session.append('plan/mode', { active: false });
+    assert.equal(a2PlanMode.get(a2).active, false);
+    // Mid-turn pre-step (e.g. handoff_execution_manager step) must stay exited
+    await ctx.waterfall(a2.ctx, 'agent/pre-step', { agent: a2, signal: new AbortController().signal }, async () => ({ kind: 'allow', messages: [] }));
+    assert.equal(a2PlanMode.get(a2).active, false);
+    // Once turn ends, plan mode automatically re-enters for subsequent boss communication
+    a2.session.append('turn/end', { turn: 1, reason: { kind: 'completed' } });
+    await new Promise((r) => setTimeout(r, 30));
+    assert.equal(a2PlanMode.get(a2).active, true);
+
+    // 6. Explicit /plan off is respected across turn/end and agent/pre-step
+    a2.session.append('command/run', { commandId: 'manual-off-1', name: 'plan', args: 'off' });
+    a2PlanMode.set(a2, false);
+    a2.session.append('command/done', { commandId: 'manual-off-1', kind: 'success' });
+    a2.session.append('turn/start', { turn: 2 });
+    await ctx.waterfall(a2.ctx, 'agent/pre-step', { agent: a2, signal: new AbortController().signal }, async () => ({ kind: 'allow', messages: [] }));
+    a2.session.append('turn/end', { turn: 2, reason: { kind: 'completed' } });
+    await new Promise((r) => setTimeout(r, 30));
+    assert.equal(a2PlanMode.get(a2).active, false);
   } finally {
     await ctx.stop?.();
     fs.rmSync(tmpDir, { recursive: true, force: true });

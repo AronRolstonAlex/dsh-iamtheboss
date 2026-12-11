@@ -4,6 +4,17 @@ All notable changes to **我就是老板 (Iamtheboss)** (`iamtheboss`) will be d
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.0.2] - 2026-12-11
+
+### Fixed
+- **Automatic Plan Mode Re-Entry After Handoff (`lib/guards.js`)**:
+  - Replaced one-shot `events.some(ev => ev.type === 'plan/mode')` check with `shouldAutoEnterPlanMode(events)` in `installPlanAutoMode`, ensuring `orch-planner` automatically re-activates Plan mode after a handoff turn finishes (`turn/end`), on session resume (`agent/created`), or at the start of a new turn (`agent/pre-step`).
+  - Preserved mid-turn exit state during the active approval-and-handoff turn and respected explicit user `/plan off` commands (`command/run` `plan off` with `command/done` success).
+- **Follow-Up Planning Loop Rules (`cordis.patch.yml`)**:
+  - Clarified in `orch-planner` persona and `plan-mode` guidance that follow-up revisions, supplemental requirements, or new tasks after an earlier handoff must still go through read-only investigation, clarification, Pre-Plan verification, and `exit_plan_mode` approval before dispatching via `handoff_execution_manager` or `role_send`.
+- **Tests (`test/iamtheboss.test.mjs`)**:
+  - Updated unit tests and added real `@deepseek-ai/dsh-plan-mode` runtime tests covering post-handoff `turn/end` Plan re-entry and explicit `/plan off` preservation.
+
 ## [1.0.1] - 2026-12-11
 
 ### Changed

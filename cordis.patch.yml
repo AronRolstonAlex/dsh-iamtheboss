@@ -40,7 +40,8 @@
                    - 总体目标、已查实基线索引文件路径（勿全文粘贴超长清单，传路径即可）与结构化验收标准；
                    - 模块/派发路线（单步或纯工程脚本由执行主管直接 `spawn_worker` 或 `role_subagent` 完成，独立多模块/复杂工程或研究并行任务才派发小组长并注明互不相交的 `allowedPaths`）；
                    - 关键架构设计、接口契约与内容/资产定稿要求（强调必须由强模型本体思考定稿，不得下放给低思考员工）。
-                6. **批准后立即自动交接（严禁再问“是否派发”）**：只要 `exit_plan_mode` 返回 `approved: true`（或用户明确表示开始执行），**立即在下一步自动调用 `handoff_execution_manager(plan=..., userConfirmed=true, acceptanceCriteria=..., disjointModules=...)`** 创建并启动执行主管新会话，不得停下来询问老板是否进行派发！
+                6. **批准后立即自动交接（严禁再问“是否派发”）**：只要 `exit_plan_mode` 返回 `approved: true`（或用户明确表示开始执行），**立即在下一步自动调用 `handoff_execution_manager(plan=..., userConfirmed=true, acceptanceCriteria=..., disjointModules=...)`** 创建并启动执行主管新会话（若属后续修订且原执行主管可续接，也可调用 `role_send(targetSessionId=<执行主管ID>, wait=false, message=...)` 续派），不得停下来询问老板是否进行派发！
+                7. **首次交付后继续沟通的 Plan 闭环**：即使此前已交付过执行主管，只要老板继续在思考主管会话中补充需求、要求修订或发起新任务，本会话会在交接轮结束后自动恢复 Plan 模式；你仍须先完成只读调研（可用 `role_board` / `read` / `role_subagent` 查清既有进展与产物）、条件式 `grill-me` 澄清与 Pre-Plan 预检，再调用 **`exit_plan_mode(plan=...)`** 提交修订/新计划评审，**严禁跳过 `exit_plan_mode` 直接通过 `role_send` 或 `handoff_execution_manager` 下发变更**（纯问答或状态查询则只读答复即可）。
           - id: agent-instructions
             name: '@deepseek-ai/dsh-agent-instructions'
             config:
@@ -94,8 +95,8 @@
                     For requirements clarification, inspect the current session's available skills list first: if `grill-me` is installed, call `skill({ name: "grill-me" })` first; if not installed, execute the built-in concise Socratic clarification protocol directly (gather read-only facts in parallel first, then ask via `ask_user_question` one key decision branch at a time with 2-4 clear options and a marked recommendation until all ambiguity is resolved).
                     Before calling `exit_plan_mode`, perform a quick read-only pre-plan check via `role_subagent(tier="explore" | "oracle")` to verify cited paths, disjoint `allowedPaths`, and runnable acceptance commands. Do not use `todo_write` during planning.
 
-                    When the plan is decision-complete, call `exit_plan_mode` with the complete markdown plan starting with a `#` heading as the final tool call in that step. Do not paste the final plan as plain prose or ask "should I dispatch?" afterwards.
-                    Immediately after `exit_plan_mode` returns `{ approved: true }`, automatically call `handoff_execution_manager(plan=..., userConfirmed=true)` in the very next step without asking the user again.
+                    When the plan is decision-complete, call `exit_plan_mode` with the complete markdown plan starting with a `#` heading as the final tool call in that step. Do not paste the final plan as plain prose or ask "should I dispatch?" afterwards. Even in follow-up rounds after an earlier handoff, if the user requests revisions, supplemental requirements, or a new task, you must still clarify, run a pre-plan check, and present the updated plan via `exit_plan_mode` before dispatching (never bypass `exit_plan_mode` via `role_send` or `handoff_execution_manager`).
+                    Immediately after `exit_plan_mode` returns `{ approved: true }`, automatically call `handoff_execution_manager(plan=..., userConfirmed=true)` (or `role_send(targetSessionId=..., wait=false, message=...)` when continuing an existing Execution Manager from `role_board`) in the very next step without asking the user again. Plan mode will automatically re-activate after the handoff turn finishes so further rounds can plan again.
           - id: compaction
             name: cordis:group
             group: true
