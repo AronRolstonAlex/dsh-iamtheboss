@@ -1,8 +1,17 @@
 # Changelog
 
-All notable changes to **我就是老板 (Iamtheboss)** (`iamtheboss`) will be documented in this file.
+All notable changes to **今天当老板 (Iamtheboss)** (`iamtheboss`) will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [1.0.3] - 2026-12-12
+
+### Changed
+- **Collapsible Live Board Console (`lib/client.js`)**:
+  - Converted the Tab 3 "实时四级编排树与 FileMutex 文件锁控制台" card into a collapsible/expandable panel (collapsed by default) with header toggle button (`▸`/`▾`), explicit Expand/Collapse button, and live node/file-lock count badges while keeping Refresh and Reconcile actions independent.
+- **Chinese Brand & Role Naming Refresh (`locale/zh.json`, `lib/client.js`, `cordis.patch.yml`, `lib/orchestrator-tools.js`, `lib/guards.js`, `lib/config.js`, docs & tests)**:
+  - Renamed the Chinese plugin title from「我就是老板」to「今天当老板」.
+  - Renamed Chinese role display names and prompt/tool/guard references:「思考主管」→「主理人」,「执行主管」→「总监」,「小组长」→「组长」(while keeping internal technical IDs `iamtheboss` and `orch-*` unchanged for config/ticket compatibility).
 
 ## [1.0.2] - 2026-12-11
 

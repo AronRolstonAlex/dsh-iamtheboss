@@ -1,6 +1,6 @@
 # Third-Party Notices and Acknowledgements
 
-**我就是老板 (Iamtheboss)** (`iamtheboss`) incorporates, adapts, or builds upon the following open-source software and projects. We gratefully acknowledge the authors and contributors of each project below.
+**今天当老板 (Iamtheboss)** (`iamtheboss`) incorporates, adapts, or builds upon the following open-source software and projects. We gratefully acknowledge the authors and contributors of each project below.
 
 ---
 

@@ -1,6 +1,6 @@
 {
   "meta": {
-    "title": "我就是老板",
+    "title": "今天当老板",
     "description": "在 DeepSeek Harness 中融合 Codex 的 DOT 模式（.dot/ 落盘台账与总任务调度）与 AGY（Antigravity）的 Orch 编排模式（纵向四级角色分工 + 横向三级专业子智能体）的一体化协同编排插件。支持动态多供应商模型池、Role-Scope 工具权限隔离、下级预设隐藏、2 次失败 Oracle 会诊与实时任务树看板，严禁静默换模。",
     "detail": "docs/DETAIL.md"
   },
@@ -13,15 +13,15 @@
       "label": "角色与子智能体模型配置",
       "description": "分别指定纵向四级角色与横向三级子智能体的模型选择及思考强度，严禁静默降级换模。",
       "planner": {
-        "label": "思考主管（Planner）",
+        "label": "主理人（Planner）",
         "description": "负责只读调研、条件式 grill-me 需求澄清、Pre-Plan 预检与全局 Plan 提交。"
       },
       "manager": {
-        "label": "执行主管（Manager）",
-        "description": "负责统筹 .dot/ 台账与全局 Goal，分派小组长或直派员工并逐层验收交付。"
+        "label": "总监（Manager）",
+        "description": "负责统筹 .dot/ 台账与全局 Goal，分派组长或直派员工并逐层验收交付。"
       },
       "leader": {
-        "label": "小组长（Leader）",
+        "label": "组长（Leader）",
         "description": "负责思考定稿模块方案与关键内容、建立组内 Goal 并调度员工执行。"
       },
       "worker": {
@@ -29,16 +29,16 @@
         "description": "负责严格按定稿指令、资产路径与 allowedPaths 白名单快速施工并回报。"
       },
       "plannerSubagent": {
-        "label": "思考主管子智能体",
-        "description": "供思考主管调用的横向三级只读子智能体（Explore / Librarian / Oracle）。"
+        "label": "主理人子智能体",
+        "description": "供主理人调用的横向三级只读子智能体（Explore / Librarian / Oracle）。"
       },
       "managerSubagent": {
-        "label": "执行主管子智能体",
-        "description": "供执行主管调用的横向三级只读子智能体，用于轻量查核与 2 次失败 Oracle 会诊。"
+        "label": "总监子智能体",
+        "description": "供总监调用的横向三级只读子智能体，用于轻量查核与 2 次失败 Oracle 会诊。"
       },
       "leaderSubagent": {
-        "label": "小组长子智能体",
-        "description": "供小组长调用的横向三级只读子智能体，用于组内只读核查与根因诊断。"
+        "label": "组长子智能体",
+        "description": "供组长调用的横向三级只读子智能体，用于组内只读核查与根因诊断。"
       }
     },
     "roleScope": {
@@ -63,26 +63,26 @@
     },
     "hideInternalPresets": {
       "label": "隐藏下级内部预设",
-      "description": "在主界面预设选择器中隐藏小组长与员工预设，仅保留思考主管与执行主管入口。"
+      "description": "在主界面预设选择器中隐藏总监、组长与员工预设，仅保留主理人入口。"
     },
     "limits": {
       "label": "并发与轮次上限",
-      "description": "控制小组长数量、每组并发员工数以及各级 Goal 的最大推进轮次。",
+      "description": "控制组长数量、每组并发员工数以及各级 Goal 的最大推进轮次。",
       "maxLeaders": {
-        "label": "最大小组长并发数",
-        "description": "同一全局任务下允许同时运行的小组长会话数量上限。"
+        "label": "最大组长并发数",
+        "description": "同一全局任务下允许同时运行的组长会话数量上限。"
       },
       "maxWorkersPerLeader": {
         "label": "每组最大员工并发数",
-        "description": "单个小组长会话下允许同时派发的员工会话数量上限。"
+        "description": "单个组长会话下允许同时派发的员工会话数量上限。"
       },
       "managerMaxGoalRounds": {
-        "label": "执行主管 Goal 最大轮次",
-        "description": "执行主管全局 Goal 的默认最大推进轮次上限。"
+        "label": "总监 Goal 最大轮次",
+        "description": "总监全局 Goal 的默认最大推进轮次上限。"
       },
       "leaderMaxGoalRounds": {
-        "label": "小组长 Goal 最大轮次",
-        "description": "小组长组内 Goal 的默认最大推进轮次上限。"
+        "label": "组长 Goal 最大轮次",
+        "description": "组长组内 Goal 的默认最大推进轮次上限。"
       }
     },
     "strictNoSilentFallback": {

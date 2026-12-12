@@ -516,7 +516,7 @@ test('tool guards: role isolation, button-bound native Team tools, ScopeLock, Fi
   assert.equal(evaluateToolPermission(ctx, ticketStore, { agent: mkAgent('ldr', ROLE_IDS.LEADER), name: 'codex_image_generate', arguments: {} }), undefined);
 
   // Leader cannot pop ask_user_question to human user (must ask Manager via role_send)
-  assert.match(evaluateToolPermission(ctx, ticketStore, { agent: mkAgent('ldr', ROLE_IDS.LEADER), name: 'ask_user_question', arguments: {} }) || '', /执行主管/);
+  assert.match(evaluateToolPermission(ctx, ticketStore, { agent: mkAgent('ldr', ROLE_IDS.LEADER), name: 'ask_user_question', arguments: {} }) || '', /总监/);
 
   // Planner's child subagent is strictly read-only and blocked from native Team tools even if planner enabled Team
   const plannerAgent = mkAgent('pln-live', ROLE_IDS.PLANNER);
@@ -780,6 +780,165 @@ test('client.js loads cleanly via __ModuleLoader__ and registers settings & tool
   assert.ok(slotNames.includes('tool.call.toolview:role_wait'));
   assert.ok(slotNames.includes('tool.call.toolview:role_board'));
   assert.ok(localesRegistered.length === 1);
+  const zhDict = localesRegistered[0].dict.zh;
+  assert.equal(zhDict.section, '今天当老板');
+  assert.match(zhDict.followPlanner, /总监跟随主理人/);
+  assert.match(zhDict.maxLeaders, /总监最多并行组长数/);
+  assert.equal(zhDict.expandBoardBtn, '展开');
+  assert.equal(zhDict.collapseBoardBtn, '收起');
+});
+
+test('IamthebossSettings collapses live orchestration board by default and toggles on click', () => {
+  const code = fs.readFileSync(path.join(PKG_DIR, 'lib/client.js'), 'utf8');
+  let loadedModule;
+  const slotsRegistered = [];
+  let registeredZh = {};
+
+  const stateSlots = [];
+  let stateCursor = 0;
+  const mockReact = {
+    createElement: (type, props, ...children) => ({ type, props: props || {}, children }),
+    useState: (init) => {
+      const idx = stateCursor++;
+      if (!(idx in stateSlots)) {
+        stateSlots[idx] = typeof init === 'function' ? init() : init;
+      }
+      const setState = (updater) => {
+        stateSlots[idx] = typeof updater === 'function' ? updater(stateSlots[idx]) : updater;
+      };
+      return [stateSlots[idx], setState];
+    },
+    useEffect: () => {},
+    useLayoutEffect: () => {},
+    useCallback: (fn) => fn,
+    useMemo: (fn) => fn(),
+    useRef: (v) => ({ current: v }),
+    useSyncExternalStore: (_sub, snap) => snap(),
+  };
+
+  const sandbox = {
+    window: {
+      __ModuleLoader__: {
+        load(mod) { loadedModule = mod; },
+      },
+      addEventListener() {},
+      removeEventListener() {},
+    },
+    Object,
+    Array,
+    Map,
+    Set,
+    JSON,
+    Error,
+    TypeError,
+    Number,
+    String,
+    Boolean,
+    Promise,
+    structuredClone,
+    console,
+    fetch: async () => ({ ok: true, text: async () => JSON.stringify({ ok: true, value: {} }) }),
+  };
+
+  vm.runInNewContext(code, sandbox);
+  const clientExports = loadedModule.factory((id) => {
+    if (id === 'react') return mockReact;
+    throw new Error(`unexpected require: ${id}`);
+  });
+
+  const ctx = {
+    locale: {
+      bind: () => (k) => registeredZh[k] ?? k,
+      register: (_ns, dict) => { registeredZh = dict.zh; return () => {}; },
+    },
+    slots: {
+      inject: (_name, cb) => {
+        const res = cb();
+        if (res && typeof res[Symbol.iterator] === 'function') [...res];
+        return () => {};
+      },
+      register: (opts, comp) => {
+        slotsRegistered.push({ opts, comp });
+        return () => {};
+      },
+    },
+    sessions: { open() {} },
+    effect: (fn) => fn(),
+    inject: () => {},
+  };
+
+  clientExports.apply(ctx);
+  const SettingsComp = slotsRegistered.find((s) => s.opts.name === 'settings.section' && s.opts.id === 'iamtheboss').comp;
+
+  const renderTree = () => {
+    stateCursor = 0;
+    const expand = (node) => {
+      if (node == null || typeof node !== 'object') return node;
+      if (Array.isArray(node)) return node.map(expand);
+      if (typeof node.type === 'function') {
+        return expand(node.type({ ...node.props, children: node.children }));
+      }
+      return { ...node, children: (node.children || []).map(expand) };
+    };
+    return expand(SettingsComp({ t: (k) => registeredZh[k] ?? k, openSession: () => {} }));
+  };
+
+  const findNodes = (node, pred, acc = []) => {
+    if (node == null || typeof node !== 'object') return acc;
+    if (Array.isArray(node)) {
+      for (const item of node) findNodes(item, pred, acc);
+      return acc;
+    }
+    if (pred(node)) acc.push(node);
+    for (const child of node.children || []) findNodes(child, pred, acc);
+    return acc;
+  };
+  const collectText = (node) => {
+    if (typeof node === 'string' || typeof node === 'number') return String(node);
+    if (Array.isArray(node)) return node.map(collectText).join(' ');
+    if (node && typeof node === 'object') return (node.children || []).map(collectText).join(' ');
+    return '';
+  };
+
+  // Seed initial form & switch to Tab 'board' (slot 0 = tab, slot 11 = savedSettings, slot 12 = form)
+  renderTree();
+  const sampleForm = {
+    providerPools: {},
+    roles: {
+      planner: { mode: 'followDefault', provider: '', model: '', reasoningEffort: 'max' },
+      manager: { mode: 'followDefault', followPlanner: true, provider: '', model: '', reasoningEffort: 'max' },
+      leader: { mode: 'followDefault', provider: '', model: '', reasoningEffort: 'high' },
+      worker: { mode: 'followDefault', provider: '', model: '', reasoningEffort: 'low' },
+      plannerSubagent: {},
+      managerSubagent: {},
+      leaderSubagent: {},
+    },
+    roleScope: { enabled: true, diagnostics: false, groups: {}, roles: {} },
+    hideInternalPresets: true,
+    limits: { maxLeaders: 3, maxWorkersPerLeader: 4, managerMaxGoalRounds: 24, leaderMaxGoalRounds: 16 },
+    strictNoSilentFallback: true,
+  };
+  stateSlots[0] = 'board';
+  stateSlots[11] = sampleForm;
+  stateSlots[12] = sampleForm;
+
+  const collapsedTree = renderTree();
+  assert.ok(!collectText(collapsedTree).includes(registeredZh.noTickets));
+  const expandBtns = findNodes(
+    collapsedTree,
+    (n) => n.type === 'button' && n.props['aria-expanded'] === false,
+  );
+  assert.equal(expandBtns.length, 2);
+
+  // Click expand button -> TicketTreeList renders
+  expandBtns[1].props.onClick();
+  const expandedTree = renderTree();
+  assert.ok(collectText(expandedTree).includes(registeredZh.noTickets));
+  const collapseBtns = findNodes(
+    expandedTree,
+    (n) => n.type === 'button' && n.props['aria-expanded'] === true,
+  );
+  assert.equal(collapseBtns.length, 2);
 });
 
 test('rpc route registers handler property and serves get/save JSON responses', async () => {
@@ -1860,9 +2019,9 @@ test('installInternalPresetRosterFilter: hides internal presets by default, keep
   let hideFlag = true;
   const fullRoster = [
     { id: 'standard', name: 'Standard', isDefault: false },
-    { id: ROLE_IDS.PLANNER, name: '我就是老板 · 思考主管', isDefault: false },
-    { id: ROLE_IDS.MANAGER, name: '执行主管 [内部节点]', isDefault: false },
-    { id: ROLE_IDS.LEADER, name: '小组长 [内部节点]', isDefault: false },
+    { id: ROLE_IDS.PLANNER, name: '今天当老板 · 主理人', isDefault: false },
+    { id: ROLE_IDS.MANAGER, name: '总监 [内部节点]', isDefault: false },
+    { id: ROLE_IDS.LEADER, name: '组长 [内部节点]', isDefault: false },
     { id: ROLE_IDS.WORKER, name: '员工 [内部节点]', isDefault: false },
   ];
 

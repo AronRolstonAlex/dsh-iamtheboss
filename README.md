@@ -1,8 +1,8 @@
 **English** | [简体中文](./README.zh-CN.md)
 
-# Iamtheboss (我就是老板)
+# Iamtheboss (今天当老板)
 
-[![Version](https://img.shields.io/badge/version-1.0.2-4f6ef7.svg)](./CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-1.0.3-4f6ef7.svg)](./CHANGELOG.md)
 [![License: MIT](https://img.shields.io/badge/License-MIT-15803d.svg)](./LICENSE)
 [![DeepSeek Harness](https://img.shields.io/badge/DeepSeek%20Harness-Plugin-3b82f6.svg)](https://github.com/deepseek-ai/deepseek-harness)
 
@@ -64,7 +64,7 @@
   - Unconfigured roles (`followDefault`) and empty `providerPools` follow the active session or host default model and only clamp `reasoningEffort` downward on that exact model when unsupported.
   - Once pinned (`explicit`, `override`, or `strictNoSilentFallback: true`), `preflightRoute` refuses silent model substitution and throws an explicit diagnostic error if the model or effort is unavailable.
   - Losslessly migrates legacy `subagentPools`, `fastPool`, and `category` configurations into `providerPools` and provider-native `roles`.
-- **Clean Mode Selector (Internal Preset Hiding)**: `installInternalPresetRosterFilter` hides `orch-manager`, `orch-leader`, and `orch-worker` from the mode selector roster by default (`hideInternalPresets: true`), exposing only `orch-planner` (`我就是老板 · 思考主管`) while keeping background dispatch (`resolve()` / `mount()` / `list()`) and any preset marked `isDefault: true` intact. Hot-toggleable in Settings.
+- **Clean Mode Selector (Internal Preset Hiding)**: `installInternalPresetRosterFilter` hides `orch-manager`, `orch-leader`, and `orch-worker` from the mode selector roster by default (`hideInternalPresets: true`), exposing only `orch-planner` (`今天当老板 · 主理人`) while keeping background dispatch (`resolve()` / `mount()` / `list()`) and any preset marked `isDefault: true` intact. Hot-toggleable in Settings.
 - **Built-in Tool Role Scope**: Integrates `lib/role-scope.js` directly into the single plugin package to hide out-of-role global tools per preset (and hides the 7 orchestration tools in `standard` / `cordis` / `ptc` / `minimal` modes) without listening to `tools/change`, with instant `dispose()` on hot toggle.
 - **3 Quick Draft Templates & 3-Tab Web Console**:
   - **Tab 1 — Dynamic Providers & 3-Tier Subagent Pools**: Configure `Explore`, `Librarian`, and `Oracle` per ready provider, plus 3 one-click quick draft templates (**High Reasoning**, **Low Reasoning**, **Fast Execution** — applied as frontend drafts until you click Save).

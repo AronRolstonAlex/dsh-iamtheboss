@@ -1,7 +1,7 @@
 {
   "name": "iamtheboss",
-  "version": "1.0.2",
-  "description": "我就是老板 (Iamtheboss) — Codex DOT mode × AGY Orch mode four-tier orchestration & dynamic multi-provider routing plugin for DeepSeek Harness",
+  "version": "1.0.3",
+  "description": "今天当老板 (Iamtheboss) — Codex DOT mode × AGY Orch mode four-tier orchestration & dynamic multi-provider routing plugin for DeepSeek Harness",
   "license": "MIT",
   "author": "AronRolstonAlex",
   "repository": {
@@ -16,7 +16,7 @@
     "deepseek-harness",
     "dsh-plugin",
     "iamtheboss",
-    "我就是老板",
+    "今天当老板",
     "codex-dot",
     "agy-orch",
     "orchestration",
