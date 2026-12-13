@@ -6,13 +6,13 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-15803d.svg)](./LICENSE)
 [![DeepSeek Harness](https://img.shields.io/badge/DeepSeek%20Harness-Plugin-3b82f6.svg)](https://github.com/deepseek-ai/deepseek-harness)
 
-**Codex DOT 模式 × AGY（Antigravity）Orch 编排模式 — 面向 DeepSeek Harness 的一体化四级协同编排与动态多供应商路由插件。**
+**Codex 的 DOT 与 Antigravity 的 Orchestrator — 面向 DeepSeek Harness 的一体化四级协同编排与动态多供应商路由插件。**
 
-> **核心定位**：**今天当老板（Iamtheboss，npm 包名 `iamtheboss`）** 在 **DeepSeek Harness** 中深度融合 **Codex 的 DOT 模式**（`.dot/` 落盘台账与总任务调度）与 **AGY（Antigravity）的 Orch 编排模式**（纵向四级角色分工 + 横向三级专业子智能体），并提供全供应商动态目录发现、内置 Tool Role Scope 权限裁剪、模式选择器下级隐藏、内置会话通信 UI 与全链路硬守卫。
+> **核心定位**：**今天当老板（Iamtheboss，npm 包名 `iamtheboss`）** 在 **DeepSeek Harness** 中结合 **Codex 的 DOT**（`.dot/` 落盘台账与总任务调度）与 **Antigravity 的 Orchestrator**（纵向四级角色分工 + 横向三级专业子智能体），并提供全供应商动态目录发现、内置 Tool Role Scope 权限裁剪、模式选择器下级隐藏、内置会话通信 UI 与全链路硬守卫。
 
 ---
 
-## 架构总览：Codex DOT × AGY Orch
+## 架构总览：Codex DOT × Antigravity Orchestrator
 
 ```text
                         ┌─────────────────────────────────────────────┐

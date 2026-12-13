@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "Iamtheboss",
-    "description": "All-in-one orchestration plugin implementing Codex DOT mode (.dot/ persisted ledgers and global task scheduling) x AGY (Antigravity) Orch mode (four-tier vertical roles and three-tier horizontal specialist subagents) in DeepSeek Harness. Features dynamic multi-provider model pools, Role-Scope tool gating, internal preset hiding, 2-failure Oracle escalation, and a live orchestration board with strict no-silent-fallback enforcement.",
+    "description": "Codex DOT & Antigravity Orchestrator",
     "detail": "docs/DETAIL.md"
   },
   "config": {

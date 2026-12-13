@@ -6,13 +6,13 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-15803d.svg)](./LICENSE)
 [![DeepSeek Harness](https://img.shields.io/badge/DeepSeek%20Harness-Plugin-3b82f6.svg)](https://github.com/deepseek-ai/deepseek-harness)
 
-**Codex DOT mode × AGY (Antigravity) Orch mode — All-in-one four-tier orchestration & dynamic multi-provider routing plugin for DeepSeek Harness.**
+**Codex DOT & Antigravity Orchestrator — All-in-one four-tier orchestration & dynamic multi-provider routing plugin for DeepSeek Harness.**
 
-> **Core Positioning**: **Iamtheboss** (`iamtheboss`) brings together **Codex's DOT mode** (`.dot/` persisted workspace ledgers and global task scheduling) and **AGY's Orch mode** (four-tier vertical role hierarchy + three-tier horizontal specialist subagents) inside **DeepSeek Harness**, complete with dynamic multi-provider discovery, built-in Tool Role Scope, internal preset hiding, session communication UI, and full-chain hard guards.
+> **Core Positioning**: **Iamtheboss** (`iamtheboss`) combines **Codex's DOT** (`.dot/` persisted workspace ledgers and global task scheduling) and **Antigravity's Orchestrator** (four-tier vertical role hierarchy + three-tier horizontal specialist subagents) inside **DeepSeek Harness**, complete with dynamic multi-provider discovery, built-in Tool Role Scope, internal preset hiding, session communication UI, and full-chain hard guards.
 
 ---
 
-## Architecture: Codex DOT × AGY Orch
+## Architecture: Codex DOT × Antigravity Orchestrator
 
 ```text
                         ┌─────────────────────────────────────────────┐

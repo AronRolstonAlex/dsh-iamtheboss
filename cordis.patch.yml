@@ -1,4 +1,4 @@
-# 今天当老板（Iamtheboss）— Codex DOT 模式 × AGY Orch 编排模式在 DeepSeek Harness 中的落地实现
+# 今天当老板（Iamtheboss）— Codex 的 DOT 与 Antigravity 的 Orchestrator 在 DeepSeek Harness 中的落地实现
 - insert:
     - id: iamtheboss
       name: iamtheboss
@@ -10,7 +10,7 @@
       config:
         id: orch-planner
         name: 今天当老板 · 主理人
-        description: 今天当老板（Iamtheboss）：Codex DOT 模式 × AGY Orch 编排模式在 DeepSeek Harness 中的落地实现。强力模型 max 结合条件式 grill-me 追问与 Pre-Plan 预检，使用内置 Plan 模式提交评审，确认后自动交接给同等模型的总监新会话。
+        description: 今天当老板（Iamtheboss）：结合 Codex 的 DOT 与 Antigravity 的 Orchestrator。强力模型 max 结合条件式 grill-me 追问与 Pre-Plan 预检，使用内置 Plan 模式提交评审，确认后自动交接给同等模型的总监新会话。
         order: 0
         plugins:
           - id: persona
@@ -123,7 +123,7 @@
       config:
         id: orch-manager
         name: 今天当老板 · 总监
-        description: 今天当老板（Iamtheboss）：Codex DOT 模式 × AGY Orch 编排模式在 DeepSeek Harness 中的落地实现。强力模型 max 统筹 .dot/ 台账与全局 Goal：动态三级子智能体辅助 + 多路并发聚合等待 + 2次失败 Oracle 会诊，派发组长或直派员工并逐层验收交付。
+        description: 今天当老板（Iamtheboss）：结合 Codex 的 DOT 与 Antigravity 的 Orchestrator。强力模型 max 统筹 .dot/ 台账与全局 Goal：动态三级子智能体辅助 + 多路并发聚合等待 + 2次失败 Oracle 会诊，派发组长或直派员工并逐层验收交付。
         order: 2
         plugins:
           - id: persona

@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "今天当老板",
-    "description": "在 DeepSeek Harness 中融合 Codex 的 DOT 模式（.dot/ 落盘台账与总任务调度）与 AGY（Antigravity）的 Orch 编排模式（纵向四级角色分工 + 横向三级专业子智能体）的一体化协同编排插件。支持动态多供应商模型池、Role-Scope 工具权限隔离、下级预设隐藏、2 次失败 Oracle 会诊与实时任务树看板，严禁静默换模。",
+    "description": "Codex 的 DOT 与 Antigravity 的 Orchestrator",
     "detail": "docs/DETAIL.md"
   },
   "config": {

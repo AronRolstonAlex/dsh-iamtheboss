@@ -1,6 +1,6 @@
-# 今天当老板 (Iamtheboss) — Codex DOT 模式 × AGY Orch 编排模式深度说明
+# 今天当老板 (Iamtheboss) — Codex 的 DOT 与 Antigravity 的 Orchestrator 深度说明
 
-**今天当老板（Iamtheboss，npm 包名 `iamtheboss`）** 是面向 DeepSeek Harness 的零侵入旁挂协同编排插件，在单包内融合 **Codex 的 DOT 模式**（`.dot/` 落盘台账与全局调度）与 **AGY（Antigravity）的 Orch 编排模式**（纵向四级角色分工 + 横向三级专业子智能体），并整合内置 `Role-Scope` 工具裁剪、全供应商动态发现、模式选择器下级隐藏、会话通信 UI 与全链路硬守卫。
+**今天当老板（Iamtheboss，npm 包名 `iamtheboss`）** 是面向 DeepSeek Harness 的零侵入旁挂协同编排插件，在单包内结合 **Codex 的 DOT**（`.dot/` 落盘台账与全局调度）与 **Antigravity 的 Orchestrator**（纵向四级角色分工 + 横向三级专业子智能体），并整合内置 `Role-Scope` 工具裁剪、全供应商动态发现、模式选择器下级隐藏、会话通信 UI 与全链路硬守卫。
 
 ---
 
